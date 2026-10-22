@@ -61,7 +61,65 @@ size_t nr_free_pages(void) {
     return pmm_manager->nr_free_pages();
 }
 
-//lab2 function1 YOUR CODE
+//lab2 function1 2411127
+static void page_init(void) {
+    va_pa_offset = PHYSICAL_MEMORY_OFFSET;
+
+    uint64_t mem_base = get_memory_base();
+    uint64_t mem_size = get_memory_size();
+
+    /* The framework describes pages starting at DRAM_BASE. */
+    if (mem_base != DRAM_BASE || mem_size == 0 ||
+        mem_size > (~(uint64_t)0) - mem_base) {
+        panic("invalid or unsupported physical memory range");
+    }
+
+    uint64_t mem_end = mem_base + mem_size;
+    cprintf("physical memory map:\n");
+    cprintf("  memory: 0x%016lx, [0x%016lx, 0x%016lx].\n",
+            mem_size, mem_base, mem_end - 1);
+
+    uintptr_t maxpa = mem_end;
+    if (maxpa > PHYSICAL_MEMORY_END) {
+        maxpa = PHYSICAL_MEMORY_END;
+    }
+    maxpa = ROUNDDOWN(maxpa, PGSIZE);
+
+    npage = PPN(maxpa);
+    if (npage <= nbase) {
+        panic("no manageable physical pages");
+    }
+
+    extern char end[];
+    pages = (struct Page *)ROUNDUP((uintptr_t)end, PGSIZE);
+
+    uintptr_t pages_pa = PADDR(pages);
+    size_t page_count = npage - nbase;
+
+    /* Validate the entire array before writing descriptors. */
+    if (pages_pa < mem_base || pages_pa > maxpa ||
+        page_count > (maxpa - pages_pa) / sizeof(struct Page)) {
+        panic("not enough memory for page descriptors");
+    }
+
+    for (size_t i = 0; i < page_count; i++) {
+        struct Page *p = &pages[i];
+        p->flags = 0;
+        p->property = 0;
+        set_page_ref(p, 0);
+        list_init(&p->page_link);
+        SetPageReserved(p);
+    }
+
+    uintptr_t descriptors_end =
+        pages_pa + page_count * sizeof(struct Page);
+    uintptr_t free_begin = ROUNDUP(descriptors_end, PGSIZE);
+
+    if (free_begin < maxpa) {
+        init_memmap(pa2page(free_begin),
+                    (maxpa - free_begin) / PGSIZE);
+    }
+}
 
 /* pmm_init - initialize the physical memory management */
 void pmm_init(void) {
