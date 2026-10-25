@@ -1,0 +1,33 @@
+Breakpoint 1 at 0x6120cf8c0460: file /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c, line 158.
+Continuing.
+[Switching to Thread 0x7edf01bff640 (LWP 964)]
+
+Thread 3 "qemu-system-ris" hit Breakpoint 1, get_physical_address (env=env@entry=0x61210a78c720, physical=physical@entry=0x7edf01bfe320, prot=prot@entry=0x7edf01bfe31c, addr=addr@entry=2149605376, access_type=access_type@entry=1, mmu_idx=mmu_idx@entry=1) at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:158
+158	{
+$1 = 0x80206000
+$2 = 0x0
+#0  get_physical_address (env=env@entry=0x61210a78c720, physical=physical@entry=0x7edf01bfe320, prot=prot@entry=0x7edf01bfe31c, addr=addr@entry=2149605376, access_type=access_type@entry=1, mmu_idx=mmu_idx@entry=1) at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:158
+#1  0x00006120cf8c0d50 in riscv_cpu_tlb_fill (cs=0x61210a783d10, address=2149605376, size=8, access_type=MMU_DATA_STORE, mmu_idx=1, probe=<optimized out>, retaddr=139496272497606) at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:451
+#2  0x00006120cf843c18 in tlb_fill (cpu=cpu@entry=0x61210a783d10, addr=addr@entry=2149605376, size=size@entry=8, access_type=access_type@entry=MMU_DATA_STORE, mmu_idx=mmu_idx@entry=1, retaddr=retaddr@entry=139496272497606) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:878
+#3  0x00006120cf848e89 in store_helper (big_endian=false, size=8, retaddr=139496272497606, oi=49, val=0, addr=2149605376, env=0x61210a78c720) at /opt/riscv/qemu-4.1.1/include/exec/cpu-all.h:404
+#4  helper_le_stq_mmu (env=0x61210a78c720, addr=2149605376, val=0, oi=49, retaddr=139496272497606) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:1672
+#5  0x00007edf01c50bc6 in code_gen_buffer ()
+(More stack frames follow...)
+Run till exit from #0  get_physical_address (env=env@entry=0x61210a78c720, physical=physical@entry=0x7edf01bfe320, prot=prot@entry=0x7edf01bfe31c, addr=addr@entry=2149605376, access_type=access_type@entry=1, mmu_idx=mmu_idx@entry=1) at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:158
+0x00006120cf8c0d50 in riscv_cpu_tlb_fill (cs=0x61210a783d10, address=2149605376, size=8, access_type=MMU_DATA_STORE, mmu_idx=1, probe=<optimized out>, retaddr=139496272497606) at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:451
+451	    ret = get_physical_address(env, &pa, &prot, address, access_type, mmu_idx);
+Value returned is $3 = 0
+$4 = 0x80206000
+Temporary breakpoint 2 at 0x6120cf846ba0: file /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c, line 700.
+Continuing.
+
+Thread 3 "qemu-system-ris" hit Temporary breakpoint 2, tlb_set_page_with_attrs (cpu=cpu@entry=0x61210a783d10, vaddr=vaddr@entry=2149605376, paddr=2149605376, attrs=attrs@entry=..., prot=7, mmu_idx=mmu_idx@entry=1, size=4096) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:700
+700	{
+Undefined command: "infoargs".  Try "help".
+cpu = 0x61210a783d10
+vaddr = 2149605376
+paddr = 2149605376
+attrs = {unspecified = 1, secure = 0, user = 0, requester_id = 0, target_tlb_bit0 = 0, target_tlb_bit1 = 0, target_tlb_bit2 = 0}
+prot = 7
+mmu_idx = 1
+size = 4096

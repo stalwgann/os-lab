@@ -1,0 +1,22 @@
+Temporary breakpoint 2 at 0x5bee278016d3: file /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c, line 252.
+Continuing.
+
+Thread 3 "qemu-system-ris" hit Temporary breakpoint 2, get_physical_address (env=env@entry=0x5bee2b7a2720, physical=physical@entry=0x73b43bffe330, prot=prot@entry=0x73b43bffe32c, addr=addr@entry=18446744072637931544, access_type=access_type@entry=1, mmu_idx=mmu_idx@entry=1) at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:252
+252	        target_ulong pte = ldq_phys(cs->as, pte_addr);
+$3 = 0x80205000
+$4 = 0x1ff
+$5 = 0x80205ff8
+254	        target_ulong ppn = pte >> PTE_PPN_SHIFT;
+$6 = 0x200000cf
+Temporary breakpoint 3 at 0x5bee27801898: file /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c, line 334.
+Continuing.
+
+Thread 3 "qemu-system-ris" hit Temporary breakpoint 3, get_physical_address (env=env@entry=0x5bee2b7a2720, physical=physical@entry=0x73b43bffe330, prot=prot@entry=0x73b43bffe32c, addr=addr@entry=18446744072637931544, access_type=access_type@entry=1, mmu_idx=mmu_idx@entry=1) at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:334
+334	            *physical = (ppn | (vpn & ((1L << ptshift) - 1))) << PGSHIFT;
+$7 = 0x80000
+$8 = 18
+337	            if ((pte & PTE_R) || ((pte & PTE_X) && mxr)) {
+$9 = 0x80206000
+warning: Error detected on fd 0
+error detected on stdin
+[Inferior 1 (process 8770) detached]

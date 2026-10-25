@@ -1,0 +1,114 @@
+Breakpoint 1 at 0x5f1fd1da7460: file /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c, line 158.
+Continuing.
+[Switching to Thread 0x7896b21fe640 (LWP 514)]
+
+Thread 3 "qemu-system-ris" hit Breakpoint 1, get_physical_address (env=env@entry=0x5f2002890720, physical=physical@entry=0x7896b21fd330, prot=prot@entry=0x7896b21fd32c, addr=addr@entry=18446744072637931544, access_type=access_type@entry=1, mmu_idx=mmu_idx@entry=1) at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:158
+158	{
+Run till exit from #0  get_physical_address (env=env@entry=0x5f2002890720, physical=physical@entry=0x7896b21fd330, prot=prot@entry=0x7896b21fd32c, addr=addr@entry=18446744072637931544, access_type=access_type@entry=1, mmu_idx=mmu_idx@entry=1) at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:158
+0x00005f1fd1da7d50 in riscv_cpu_tlb_fill (cs=0x5f2002887d10, address=18446744072637931544, size=1, access_type=MMU_DATA_STORE, mmu_idx=1, probe=<optimized out>, retaddr=132588492886615) at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:451
+451	    ret = get_physical_address(env, &pa, &prot, address, access_type, mmu_idx);
+Value returned is $1 = 0
+$2 = 0x80206000
+Temporary breakpoint 2 at 0x5f1fd1d2dba0: file /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c, line 700.
+Continuing.
+
+Thread 3 "qemu-system-ris" hit Temporary breakpoint 2, tlb_set_page_with_attrs (cpu=cpu@entry=0x5f2002887d10, vaddr=vaddr@entry=18446744072637931520, paddr=2149605376, attrs=attrs@entry=..., prot=7, mmu_idx=mmu_idx@entry=1, size=4096) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:700
+700	{
+cpu = 0x5f2002887d10
+vaddr = 18446744072637931520
+paddr = 2149605376
+attrs = {unspecified = 1, secure = 0, user = 0, requester_id = 0, target_tlb_bit0 = 0, target_tlb_bit1 = 0, target_tlb_bit2 = 0}
+prot = 7
+mmu_idx = 1
+size = 4096
+$3 = 0xffffffffc0206000
+$4 = 0x80206000
+Temporary breakpoint 3 at 0x5f1fd1d2df53: file /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c, line 835.
+Continuing.
+
+Thread 3 "qemu-system-ris" hit Temporary breakpoint 3, tlb_n_used_entries_inc (mmu_idx=<optimized out>, env=<optimized out>) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:600
+600	    *d = *s;
+No symbol "tn" in current context.
+$5 = {<text gnu-indirect-function variable, no debug info>} 0x7896b2aa8220 <strchr_ifunc>
+No symbol "te" in current context.
+836	    tlb_n_used_entries_inc(env, mmu_idx);
+Attempt to take contents of a non-pointer value.
+Attempt to extract a component of a value that is not a structure pointer.
+#0  tlb_set_page_with_attrs (cpu=cpu@entry=0x5f2002887d10, vaddr=vaddr@entry=18446744072637931520, paddr=<optimized out>, attrs=..., attrs@entry=..., prot=<optimized out>, mmu_idx=mmu_idx@entry=1, size=<optimized out>) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:836
+#1  0x00005f1fd1d2e1da in tlb_set_page (cpu=cpu@entry=0x5f2002887d10, vaddr=vaddr@entry=18446744072637931520, paddr=<optimized out>, prot=<optimized out>, mmu_idx=mmu_idx@entry=1, size=size@entry=4096) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:847
+#2  0x00005f1fd1da7e88 in riscv_cpu_tlb_fill (cs=0x5f2002887d10, address=18446744072637931544, size=1, access_type=MMU_DATA_STORE, mmu_idx=1, probe=<optimized out>, retaddr=132588492886615) at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:472
+#3  0x00005f1fd1d2ac18 in tlb_fill (cpu=cpu@entry=0x5f2002887d10, addr=addr@entry=18446744072637931544, size=size@entry=1, access_type=access_type@entry=MMU_DATA_STORE, mmu_idx=mmu_idx@entry=1, retaddr=retaddr@entry=132588492886615) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:878
+#4  0x00005f1fd1d2eded in store_helper (big_endian=false, size=1, retaddr=132588492886615, oi=<optimized out>, val=0, addr=18446744072637931544, env=0x5f2002890720) at /opt/riscv/qemu-4.1.1/include/exec/cpu-all.h:404
+#5  helper_ret_stb_mmu (env=0x5f2002890720, addr=18446744072637931544, val=<optimized out>, oi=<optimized out>, retaddr=132588492886615) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:1642
+#6  0x00007896aa051257 in code_gen_buffer ()
+#7  0x00005f1fd1d46e67 in cpu_tb_exec (cpu=cpu@entry=0x5f2002887d10, itb=0x7896aa051140 <code_gen_buffer+332051>) at /opt/riscv/qemu-4.1.1/accel/tcg/cpu-exec.c:173
+(More stack frames follow...)
+#0  tlb_set_page_with_attrs (cpu=cpu@entry=0x5f2002887d10, vaddr=vaddr@entry=18446744072637931520, paddr=<optimized out>, attrs=..., attrs@entry=..., prot=<optimized out>, mmu_idx=mmu_idx@entry=1, size=<optimized out>) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:836
+836	    tlb_n_used_entries_inc(env, mmu_idx);
+env = 0x5f2002890720
+tlb = 0x5f200288ffd0
+desc = 0x5f20028901a8
+section = <optimized out>
+index = <optimized out>
+address = 18446744072637931520
+code_address = <optimized out>
+addend = <optimized out>
+te = <optimized out>
+tn = {{{addr_read = 18446744072637931520, addr_write = 18446744072637931520, addr_code = <optimized out>, addend = 132589329317888}, dummy = {0 '\000', 96 '`', 32 ' ', 192 '\300', 255 '\377', 255 '\377', 255 '\377', 255 '\377', 0 '\000', 96 '`', 32 ' ', 192 '\300', 255 '\377', 255 '\377', 255 '\377', 255 '\377', <optimized out>, <optimized out>, <optimized out>, <optimized out>, <optimized out>, <optimized out>, <optimized out>, <optimized out>, 0 '\000', 0 '\000', 224 '\340', 219 '\333', 150 '\226', 120 'x', 0 '\000', 0 '\000'}}}
+iotlb = <optimized out>
+xlat = 2121728
+sz = 4096
+paddr_page = <optimized out>
+vaddr_page = <optimized out>
+asidx = <optimized out>
+__func__ = <optimized out>
+__PRETTY_FUNCTION__ = "tlb_set_page_with_attrs"
+_g_boolean_var_ = <optimized out>
+type = struct CPUTLB {
+    CPUTLBCommon c;
+    CPUTLBDesc d[4];
+    CPUTLBDescFast f[4];
+}
+$6 = 32
+$7 = 0x7e0
+$8 = 6
+$9 = {{{addr_read = 0xffffffffc0206000, addr_write = 0xffffffffc0206000, addr_code = 0xffffffffc0206000, addend = 0x7896dbe00000}, dummy = {0x0, 0x60, 0x20, 0xc0, 0xff, 0xff, 0xff, 0xff, 0x0, 0x60, 0x20, 0xc0, 0xff, 0xff, 0xff, 0xff, 0x0, 0x60, 0x20, 0xc0, 0xff, 0xff, 0xff, 0xff, 0x0, 0x0, 0xe0, 0xdb, 0x96, 0x78, 0x0, 0x0}}}
+$10 = 0x78969c006018
+$11 = 1
+$12 = 0x78969c006019
+Quit
+Hardware access (read/write) watchpoint 4: -location *$host_byte
+Continuing.
+
+Thread 3 "qemu-system-ris" hit Hardware access (read/write) watchpoint 4: -location *$host_byte
+
+Value = 0 '\000'
+0x00005f1fd1d2ecd0 in helper_ret_stb_mmu (env=0x5f2002890720, addr=18446744072637931544, val=<optimized out>, oi=<optimized out>, retaddr=132588492886615) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:1643
+1643	}
+#0  0x00005f1fd1d2ecd0 in helper_ret_stb_mmu (env=0x5f2002890720, addr=18446744072637931544, val=<optimized out>, oi=<optimized out>, retaddr=132588492886615) at /opt/riscv/qemu-4.1.1/accel/tcg/cputlb.c:1643
+#1  0x00007896aa051257 in code_gen_buffer ()
+#2  0x00005f1fd1d46e67 in cpu_tb_exec (cpu=cpu@entry=0x5f2002887d10, itb=0x7896aa051140 <code_gen_buffer+332051>) at /opt/riscv/qemu-4.1.1/accel/tcg/cpu-exec.c:173
+#3  0x00005f1fd1d479f7 in cpu_loop_exec_tb (tb_exit=<synthetic pointer>, last_tb=<synthetic pointer>, tb=<optimized out>, cpu=0x5f2002887d10) at /opt/riscv/qemu-4.1.1/accel/tcg/cpu-exec.c:621
+#4  cpu_exec (cpu=cpu@entry=0x5f2002887d10) at /opt/riscv/qemu-4.1.1/accel/tcg/cpu-exec.c:732
+#5  0x00005f1fd1d10382 in tcg_cpu_exec (cpu=0x5f2002887d10) at /opt/riscv/qemu-4.1.1/cpus.c:1435
+(More stack frames follow...)
+0x78969c006018:	0x00
+Hardware access (read/write) watchpoint 5: -location *$next_host
+Continuing.
+
+Thread 3 "qemu-system-ris" hit Hardware access (read/write) watchpoint 5: -location *$next_host
+
+Value = 0 '\000'
+0x00007896aa05140b in code_gen_buffer ()
+#0  0x00007896aa05140b in code_gen_buffer ()
+#1  0x00005f1fd1d46e67 in cpu_tb_exec (cpu=cpu@entry=0x5f2002887d10, itb=0x7896aa051300 <code_gen_buffer+332499>) at /opt/riscv/qemu-4.1.1/accel/tcg/cpu-exec.c:173
+#2  0x00005f1fd1d479f7 in cpu_loop_exec_tb (tb_exit=<synthetic pointer>, last_tb=<synthetic pointer>, tb=<optimized out>, cpu=0x5f2002887d10) at /opt/riscv/qemu-4.1.1/accel/tcg/cpu-exec.c:621
+#3  cpu_exec (cpu=cpu@entry=0x5f2002887d10) at /opt/riscv/qemu-4.1.1/accel/tcg/cpu-exec.c:732
+(More stack frames follow...)
+Num     Type           Disp Enb Address            What
+1       breakpoint     keep y   0x00005f1fd1da7460 in get_physical_address at /opt/riscv/qemu-4.1.1/target/riscv/cpu_helper.c:158
+	stop only if addr == 0xffffffffc0206019 && access_type == MMU_DATA_STORE
+	breakpoint already hit 1 time
+0x78969c006019:	0x00
+Warning: 'set logging off', an alias for the command 'set logging enabled', is deprecated.
+Use 'set logging enabled off'.
