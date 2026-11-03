@@ -9,7 +9,7 @@ static free_area_t free_area;
 #define free_list (free_area.free_list)
 #define nr_free (free_area.nr_free)
 
-/* Insert by address, then merge with adjacent free blocks. */
+/* 按地址顺序插入空闲块，再与物理相邻的空闲块合并。 */
 static void
 best_fit_insert_block(struct Page *base) {
     list_entry_t *le = list_next(&free_list);
@@ -23,7 +23,7 @@ best_fit_insert_block(struct Page *base) {
     }
     list_add_before(le, &base->page_link);
 
-    /* Merge with the preceding block. */
+    /* 如果与前面的空闲块物理连续，则合并两块。 */
     le = list_prev(&base->page_link);
     if (le != &free_list) {
         struct Page *p = le2page(le, page_link);
@@ -36,7 +36,7 @@ best_fit_insert_block(struct Page *base) {
         }
     }
 
-    /* Merge with the following block. */
+    /* 如果与后面的空闲块物理连续，则继续合并。 */
     le = list_next(&base->page_link);
     if (le != &free_list) {
         struct Page *p = le2page(le, page_link);
@@ -84,14 +84,14 @@ best_fit_alloc_pages(size_t n) {
     size_t best_size = (size_t)-1;
     list_entry_t *le = &free_list;
 
-    /* Find the smallest block that can satisfy the request. */
+    /* 查找所有能够满足申请的块，选择其中最小的一个。 */
     while ((le = list_next(le)) != &free_list) {
         struct Page *p = le2page(le, page_link);
         if (p->property >= n && p->property < best_size) {
             page = p;
             best_size = p->property;
 
-            /* An exact fit cannot be improved. */
+            /* 大小恰好满足申请时，已经找到最优大小，可以停止查找。 */
             if (best_size == n) {
                 break;
             }
@@ -195,6 +195,7 @@ basic_check(void) {
 
 static void
 best_fit_check(void) {
+    /*先检查空闲链表和计数是否一致*/
     int score = 0, sumscore = 6;
     int count = 0, total = 0;
     list_entry_t *le = &free_list;
@@ -211,6 +212,8 @@ best_fit_check(void) {
     score += 1;
     cprintf("grading: %d / %d points\n", score, sumscore);
     #endif
+
+    /*申请连续五页，隔离原来的空闲区*/
     struct Page *p0 = alloc_pages(5), *p1, *p2;
     assert(p0 != NULL);
     assert(!PageProperty(p0));
@@ -224,6 +227,7 @@ best_fit_check(void) {
     assert(list_empty(&free_list));
     assert(alloc_page() == NULL);
 
+    /*隐藏其他空闲块*/
     #ifdef ucore_test
     score += 1;
     cprintf("grading: %d / %d points\n", score, sumscore);
@@ -273,7 +277,7 @@ best_fit_check(void) {
     #endif
 }
 
-//lab2 function2-2 2411127: manager registration
+//lab2 function2-2 2411127: 注册 Best-Fit 物理页管理器
 const struct pmm_manager best_fit_pmm_manager = {
     .name = "best_fit_pmm_manager",
     .init = best_fit_init,

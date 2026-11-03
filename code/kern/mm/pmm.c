@@ -35,7 +35,7 @@ static void check_alloc_page(void);
 
 // init_pmm_manager - initialize a pmm_manager instance
 static void init_pmm_manager(void) {
-    pmm_manager = &best_fit_pmm_manager;
+    pmm_manager = &buddy_pmm_manager;
     cprintf("memory management: %s\n", pmm_manager->name);
     pmm_manager->init();
 }
@@ -69,7 +69,7 @@ static void page_init(void) {
     uint64_t mem_base = get_memory_base();
     uint64_t mem_size = get_memory_size();
 
-    /* The framework describes pages starting at DRAM_BASE. */
+    /* 本框架以 DRAM_BASE 为物理页描述范围的起点。 */
     if (mem_base != DRAM_BASE || mem_size == 0 ||
         mem_size > (~(uint64_t)0) - mem_base) {
         panic("invalid or unsupported physical memory range");
@@ -79,7 +79,7 @@ static void page_init(void) {
     cprintf("physical memory map:\n");
     cprintf("  memory: 0x%016lx, [0x%016lx, 0x%016lx].\n",
             mem_size, mem_base, mem_end - 1);
-
+  /* 限制管理范围，只保留完整的页 */
     uintptr_t maxpa = mem_end;
     if (maxpa > PHYSICAL_MEMORY_END) {
         maxpa = PHYSICAL_MEMORY_END;
@@ -90,19 +90,19 @@ static void page_init(void) {
     if (npage <= nbase) {
         panic("no manageable physical pages");
     }
-
+    /*为描述符留空间*/
     extern char end[];
     pages = (struct Page *)ROUNDUP((uintptr_t)end, PGSIZE);
 
     uintptr_t pages_pa = PADDR(pages);
     size_t page_count = npage - nbase;
 
-    /* Validate the entire array before writing descriptors. */
+    /* 写入描述符前，先确认整个数组都能放入可管理内存。 */
     if (pages_pa < mem_base || pages_pa > maxpa ||
         page_count > (maxpa - pages_pa) / sizeof(struct Page)) {
         panic("not enough memory for page descriptors");
     }
-
+  /*初始化描述符，并且全部设置为保留状态*/
     for (size_t i = 0; i < page_count; i++) {
         struct Page *p = &pages[i];
         p->flags = 0;
@@ -111,7 +111,7 @@ static void page_init(void) {
         list_init(&p->page_link);
         SetPageReserved(p);
     }
-
+    /*登记可分配区域*/
     uintptr_t descriptors_end =
         pages_pa + page_count * sizeof(struct Page);
     uintptr_t free_begin = ROUNDUP(descriptors_end, PGSIZE);

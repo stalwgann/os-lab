@@ -26,6 +26,8 @@ default_init_memmap(struct Page *base, size_t n) {
     base->property = n;
     SetPageProperty(base);
     nr_free += n;
+
+    /*把空闲块按地址顺序插入链表*/
     if (list_empty(&free_list)) {
         list_add(&free_list, &(base->page_link));
     } else {
@@ -57,6 +59,7 @@ default_alloc_pages(size_t n) {
             break;
         }
     }
+    /*移除旧块，登记剩余部分*/
     if (page != NULL) {
         list_entry_t* prev = list_prev(&(page->page_link));
         list_del(&(page->page_link));
@@ -74,6 +77,7 @@ default_alloc_pages(size_t n) {
 
 static void
 default_free_pages(struct Page *base, size_t n) {
+    /*逐页检查并重置状态*/
     assert(n > 0);
     struct Page *p = base;
     for (; p != base + n; p ++) {
@@ -81,10 +85,11 @@ default_free_pages(struct Page *base, size_t n) {
         p->flags = 0;
         set_page_ref(p, 0);
     }
+    /*把释放区域登记为一个空闲块*/
     base->property = n;
     SetPageProperty(base);
     nr_free += n;
-
+    
     if (list_empty(&free_list)) {
         list_add(&free_list, &(base->page_link));
     } else {

@@ -17,7 +17,7 @@ buddy_order(size_t n) {
     return order;
 }
 
-/* Insert a free block and merge with its equal-size buddy. */
+/* 回收空闲块，并在同阶伙伴空闲时逐级合并。 */
 static void
 buddy_release_block(struct Page *base, unsigned int order) {
     size_t index = base - pages;
@@ -71,7 +71,7 @@ buddy_init_memmap(struct Page *base, size_t n) {
     }
     buddy_nr_free += n;
 
-    /* Divide an arbitrary range into aligned power-of-two blocks. */
+    /* 将可用区间拆成按各自大小对齐、页数为二次幂的块。 */
     while (n > 0) {
         size_t index = base - pages;
         unsigned int order = 0;
@@ -118,7 +118,7 @@ buddy_alloc_pages(size_t n) {
     ClearPageProperty(base);
     base->property = 0;
 
-    /* Keep the left half and return each right half to its free list. */
+    /* 每次保留左半块继续拆分，将右半块加入对应阶的空闲链表。 */
     while (order > target) {
         order--;
         struct Page *right = base + ((size_t)1 << order);
@@ -127,7 +127,7 @@ buddy_alloc_pages(size_t n) {
         list_add(&buddy_lists[order], &right->page_link);
     }
 
-    /* Retain the actual allocation size for free-time validation. */
+    /* 首页保留实际分配页数，供释放时校验和完整回收。 */
     base->property = block_size;
     buddy_nr_free -= block_size;
     return base;
@@ -171,7 +171,7 @@ const struct pmm_manager buddy_pmm_manager = {
     .check = buddy_pmm_check,
 };
 
-//lab2 function2-3 2411127: independent Buddy tests
+//lab2 function2-3 2411127: Buddy 独立自检
 void
 buddy_pmm_check(void) {
     size_t original_free = buddy_nr_free_pages();
@@ -180,8 +180,8 @@ buddy_pmm_check(void) {
     assert(buddy_nr_free_pages() == original_free - 16);
 
     /*
-     * Temporarily isolate a 16-page test area.
-     * Hide other free blocks so they cannot merge into this area.
+     * 暂时隔离一个 16 页测试区。
+     * 隐藏外部空闲块，防止它们参与测试区内的伙伴合并。
      */
     list_entry_t saved[BUDDY_MAX_ORDER + 1];
     size_t saved_free = buddy_nr_free;
@@ -198,36 +198,41 @@ buddy_pmm_check(void) {
     buddy_free_pages(arena, 16);
     assert(buddy_nr_free_pages() == 16);
 
-    /* Rounding, alignment, non-overlap and original-size freeing. */
+    /* 检查申请取整、块对齐、互不重叠，以及按原始申请量释放。 */
     const size_t requests[3] = {1, 3, 5};
     const size_t actual[3] = {1, 4, 8};
     struct Page *blocks[3];
     size_t remaining = 16;
 
+
+    /*检查是否成功，是否越界*/
     for (unsigned int i = 0; i < 3; i++) {
         blocks[i] = buddy_alloc_pages(requests[i]);
         assert(blocks[i] != NULL);
         assert(blocks[i] >= arena &&
                blocks[i] + actual[i] <= arena + 16);
+    /*检查对齐和分配状态*/
         assert((size_t)(blocks[i] - pages) % actual[i] == 0);
         assert(!PageProperty(blocks[i]) &&
                blocks[i]->property == actual[i]);
-
+    /*检查实际扣除的页数*/
         remaining -= actual[i];
         assert(buddy_nr_free_pages() == remaining);
-
+    /*检查块之间是否重叠*/
         for (unsigned int j = 0; j < i; j++) {
             assert(blocks[i] + actual[i] <= blocks[j] ||
                    blocks[j] + actual[j] <= blocks[i]);
         }
     }
-
+    /*按原始申请量释放，检查全部归还*/
     buddy_free_pages(blocks[1], requests[1]);
     buddy_free_pages(blocks[0], requests[0]);
     buddy_free_pages(blocks[2], requests[2]);
     assert(buddy_nr_free_pages() == 16);
 
-    /* Exhaustion and merging two free buddies. */
+    /* 检查内存耗尽后的分配失败，以及两个空闲伙伴的合并。 */
+    
+    /*耗尽测试区*/
     struct Page *left = buddy_alloc_pages(8);
     struct Page *right = buddy_alloc_pages(8);
 
@@ -235,6 +240,7 @@ buddy_pmm_check(void) {
     assert(buddy_nr_free_pages() == 0);
     assert(buddy_alloc_pages(1) == NULL);
 
+    /*释放左半，尝试申请16页，预计失败*/
     buddy_free_pages(left, 8);
     assert(buddy_alloc_pages(16) == NULL);
     assert(buddy_nr_free_pages() == 8);
@@ -242,7 +248,9 @@ buddy_pmm_check(void) {
     buddy_free_pages(right, 8);
     assert(buddy_nr_free_pages() == 16);
 
-    /* Eight separated free pages cannot satisfy a two-page request. */
+    /* 8 个互相分隔的空闲页，无法满足连续 2 页的分配请求。 */
+    
+    /*申请16个单页，只释放偶数页*/
     struct Page *units[16];
 
     for (unsigned int i = 0; i < 16; i++) {
@@ -253,24 +261,28 @@ buddy_pmm_check(void) {
         buddy_free_pages(units[i], 1);
     }
 
+    /*验证总量够用，申请仍然失败*/
     assert(buddy_nr_free_pages() == 8);
     assert(buddy_alloc_pages(2) == NULL);
     assert(buddy_nr_free_pages() == 8);
 
+    /*释放奇数页*/
     for (unsigned int i = 1; i < 16; i += 2) {
         buddy_free_pages(units[i], 1);
     }
 
     assert(buddy_nr_free_pages() == 16);
+
+    /* 检查超出最大分配大小的请求 */
     assert(buddy_alloc_pages(
                ((size_t)1 << BUDDY_MAX_ORDER) + 1) == NULL);
     assert(buddy_nr_free_pages() == 16);
 
-    /* All four levels must merge to recover the original block. */
+    /* 从单页开始，必须完成四级合并才能恢复原来的 16 页块。 */
     assert(buddy_alloc_pages(16) == arena);
     assert(buddy_nr_free_pages() == 0);
 
-    /* Restore the original free lists and return the test area. */
+    /* 恢复原有空闲链表与计数，并归还测试区。 */
     for (unsigned int i = 0; i <= BUDDY_MAX_ORDER; i++) {
         assert(list_empty(&buddy_lists[i]));
         buddy_lists[i] = saved[i];
