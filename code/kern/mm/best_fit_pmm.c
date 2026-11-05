@@ -1,5 +1,6 @@
 #include <pmm.h>
 #include <list.h>
+#include <string.h>
 #include <best_fit_pmm.h>
 #include <stdio.h>
 
@@ -141,7 +142,6 @@ best_fit_nr_free_pages(void) {
     return nr_free;
 }
 
-// Framework tests: students must not modify basic_check or best_fit_check.
 static void
 basic_check(void) {
     struct Page *p0, *p1, *p2;
@@ -193,16 +193,17 @@ basic_check(void) {
     free_page(p2);
 }
 
+// LAB2: below code is used to check the best fit allocation algorithm (your EXERCISE 1) 
+// NOTICE: You SHOULD NOT CHANGE basic_check, default_check functions!
 static void
 best_fit_check(void) {
-    /*先检查空闲链表和计数是否一致*/
-    int score = 0, sumscore = 6;
+    int score = 0 ,sumscore = 6;
     int count = 0, total = 0;
     list_entry_t *le = &free_list;
     while ((le = list_next(le)) != &free_list) {
         struct Page *p = le2page(le, page_link);
         assert(PageProperty(p));
-        count++, total += p->property;
+        count ++, total += p->property;
     }
     assert(total == nr_free_pages());
 
@@ -210,27 +211,24 @@ best_fit_check(void) {
 
     #ifdef ucore_test
     score += 1;
-    cprintf("grading: %d / %d points\n", score, sumscore);
+    cprintf("grading: %d / %d points\n",score, sumscore);
     #endif
-
-    /*申请连续五页，隔离原来的空闲区*/
     struct Page *p0 = alloc_pages(5), *p1, *p2;
     assert(p0 != NULL);
     assert(!PageProperty(p0));
 
     #ifdef ucore_test
     score += 1;
-    cprintf("grading: %d / %d points\n", score, sumscore);
+    cprintf("grading: %d / %d points\n",score, sumscore);
     #endif
     list_entry_t free_list_store = free_list;
     list_init(&free_list);
     assert(list_empty(&free_list));
     assert(alloc_page() == NULL);
 
-    /*隐藏其他空闲块*/
     #ifdef ucore_test
     score += 1;
-    cprintf("grading: %d / %d points\n", score, sumscore);
+    cprintf("grading: %d / %d points\n",score, sumscore);
     #endif
     unsigned int nr_free_store = nr_free;
     nr_free = 0;
@@ -242,12 +240,12 @@ best_fit_check(void) {
     assert(PageProperty(p0 + 1) && p0[1].property == 2);
     // * - - * *
     assert((p1 = alloc_pages(1)) != NULL);
-    assert(alloc_pages(2) != NULL);
+    assert(alloc_pages(2) != NULL);      // best fit feature
     assert(p0 + 4 == p1);
 
     #ifdef ucore_test
     score += 1;
-    cprintf("grading: %d / %d points\n", score, sumscore);
+    cprintf("grading: %d / %d points\n",score, sumscore);
     #endif
     p2 = p0 + 1;
     free_pages(p0, 5);
@@ -256,7 +254,7 @@ best_fit_check(void) {
 
     #ifdef ucore_test
     score += 1;
-    cprintf("grading: %d / %d points\n", score, sumscore);
+    cprintf("grading: %d / %d points\n",score, sumscore);
     #endif
     assert(nr_free == 0);
     nr_free = nr_free_store;
@@ -267,17 +265,17 @@ best_fit_check(void) {
     le = &free_list;
     while ((le = list_next(le)) != &free_list) {
         struct Page *p = le2page(le, page_link);
-        count--, total -= p->property;
+        count --, total -= p->property;
     }
     assert(count == 0);
     assert(total == 0);
     #ifdef ucore_test
     score += 1;
-    cprintf("grading: %d / %d points\n", score, sumscore);
+    cprintf("grading: %d / %d points\n",score, sumscore);
     #endif
 }
 
-//lab2 function2-2 2411127: 注册 Best-Fit 物理页管理器
+//lab2 function2-2 2411127: 注册 Best-Fit 管理器
 const struct pmm_manager best_fit_pmm_manager = {
     .name = "best_fit_pmm_manager",
     .init = best_fit_init,
