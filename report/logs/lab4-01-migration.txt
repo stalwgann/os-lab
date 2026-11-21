@@ -1,0 +1,9 @@
+riscv64-unknown-elf-gcc (12.2.0-14+deb12u1+11+b2) 12.2.0
+make: Entering directory '/workspace/scratch/018f651552dc/work/lab4-repo/code'
++ cc kern/init/init.c
++ cc kern/mm/pmm.c
++ cc kern/init/entry.S
++ cc kern/mm/default_pmm.c
++ cc kern/trap/trap.c
++ cc kern/trap/trapentry.S
+make: Leaving directory '/workspace/scratch/018f651552dc/work/lab4-repo/code'

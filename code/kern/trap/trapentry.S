@@ -1,53 +1,48 @@
-# kern/trap/trapentry.S
 #include <riscv.h>
 
-    .macro SAVE_ALL #定义汇编宏
+    .macro SAVE_ALL
+    .align 2
 
-    csrw sscratch, sp #保存原先的栈顶指针到sscratch
+    csrw sscratch, sp
 
-    addi sp, sp, -36 * REGBYTES #REGBYTES是riscv.h定义的常量，表示一个寄存器占据几个字节
-    #让栈顶指针向低地址空间延伸 36个寄存器的空间，可以放下一个trapFrame结构体。
-    #除了32个通用寄存器，我们还要保存4个和中断有关的CSR
+    addi sp, sp, -36 * REGBYTES
+    # save gprs
+    STORE  x1,1*REGBYTES(sp)
+    STORE  x3,3*REGBYTES(sp)
+    STORE  x4,4*REGBYTES(sp)
+    STORE  x5,5*REGBYTES(sp)
+    STORE  x6,6*REGBYTES(sp)
+    STORE  x7,7*REGBYTES(sp)
+    STORE  x8,8*REGBYTES(sp)
+    STORE  x9,9*REGBYTES(sp)
+    STORE  x10,10*REGBYTES(sp)
+    STORE  x11,11*REGBYTES(sp)
+    STORE  x12,12*REGBYTES(sp)
+    STORE  x13,13*REGBYTES(sp)
+    STORE  x14,14*REGBYTES(sp)
+    STORE  x15,15*REGBYTES(sp)
+    STORE  x16,16*REGBYTES(sp)
+    STORE  x17,17*REGBYTES(sp)
+    STORE  x18,18*REGBYTES(sp)
+    STORE  x19,19*REGBYTES(sp)
+    STORE  x20,20*REGBYTES(sp)
+    STORE  x21,21*REGBYTES(sp)
+    STORE  x22,22*REGBYTES(sp)
+    STORE  x23,23*REGBYTES(sp)
+    STORE  x24,24*REGBYTES(sp)
+    STORE  x25,25*REGBYTES(sp)
+    STORE  x26,26*REGBYTES(sp)
+    STORE  x27,27*REGBYTES(sp)
+    STORE  x28,28*REGBYTES(sp)
+    STORE  x29,29*REGBYTES(sp)
+    STORE  x30,30*REGBYTES(sp)
+    STORE  x31,31*REGBYTES(sp)
 
-    #依次保存32个通用寄存器。但栈顶指针需要特殊处理。
-    #因为我们想在trapFrame里保存分配36个REGBYTES之前的sp
-    #也就是保存之前写到sscratch里的sp的值
-    STORE x0, 0*REGBYTES(sp)
-    STORE x1, 1*REGBYTES(sp)
-    STORE x3, 3*REGBYTES(sp)
-    STORE x4, 4*REGBYTES(sp)
-    STORE x5, 5*REGBYTES(sp)
-    STORE x6, 6*REGBYTES(sp)
-    STORE x7, 7*REGBYTES(sp)
-    STORE x8, 8*REGBYTES(sp)
-    STORE x9, 9*REGBYTES(sp)
-    STORE x10, 10*REGBYTES(sp)
-    STORE x11, 11*REGBYTES(sp)
-    STORE x12, 12*REGBYTES(sp)
-    STORE x13, 13*REGBYTES(sp)
-    STORE x14, 14*REGBYTES(sp)
-    STORE x15, 15*REGBYTES(sp)
-    STORE x16, 16*REGBYTES(sp)
-    STORE x17, 17*REGBYTES(sp)
-    STORE x18, 18*REGBYTES(sp)
-    STORE x19, 19*REGBYTES(sp)
-    STORE x20, 20*REGBYTES(sp)
-    STORE x21, 21*REGBYTES(sp)
-    STORE x22, 22*REGBYTES(sp)
-    STORE x23, 23*REGBYTES(sp)
-    STORE x24, 24*REGBYTES(sp)
-    STORE x25, 25*REGBYTES(sp)
-    STORE x26, 26*REGBYTES(sp)
-    STORE x27, 27*REGBYTES(sp)
-    STORE x28, 28*REGBYTES(sp)
-    STORE x29, 29*REGBYTES(sp)
-    STORE x30, 30*REGBYTES(sp)
-    STORE x31, 31*REGBYTES(sp)
-    # RISCV不能直接从CSR写到内存, 需要csrr把CSR读取到通用寄存器，再从通用寄存器STORE到内存
-    csrrw s0, sscratch, x0
+    # get sr, epc, badvaddr, cause
+    csrr s0, sscratch
     csrr s1, sstatus
     csrr s2, sepc
-    csrr s3, sbadaddr
+    csrr s3, 0x143
     csrr s4, scause
 
     STORE s0, 2*REGBYTES(sp)
@@ -55,10 +50,9 @@
     STORE s2, 33*REGBYTES(sp)
     STORE s3, 34*REGBYTES(sp)
     STORE s4, 35*REGBYTES(sp)
-    .endm #汇编宏定义结束
+    .endm
 
     .macro RESTORE_ALL
-
     #lab3 function1 2411127
     # Restore the CSRs used by sret.
     LOAD t0, 32*REGBYTES(sp)
@@ -100,22 +94,24 @@
 
     # Restore the original stack pointer last.
     LOAD x2, 2*REGBYTES(sp)
-
     .endm
 
-        .globl __alltraps
-    .align(2)
+    .globl __alltraps
 __alltraps:
     SAVE_ALL
 
     #lab3 function1 2411127
-    # Pass the current trapframe address as the first argument.
     mv a0, sp
     call trap
-    # sp should be the same as before "jal trap"
 
     .globl __trapret
 __trapret:
     RESTORE_ALL
-    # return from supervisor call
+    # go back from supervisor call
     sret
+
+    .globl forkrets
+forkrets:
+    # set stack to this new process's trapframe
+    move sp, a0
+    j __trapret
