@@ -205,6 +205,47 @@ kmalloc_init(void)
 	cprintf("kmalloc_init() succeeded!\n");
 }
 
+/* Return fully unused pages in the SLOB free list to the PMM. */
+void kmalloc_trim(void)
+{
+	bool intr_flag;
+	local_intr_save(intr_flag);
+	slob_t *prev = &arena;
+	slob_t *block = prev->next;
+	while (block != &arena)
+	{
+		uintptr_t start = (uintptr_t)block;
+		uintptr_t end = start + block->units * SLOB_UNIT;
+		uintptr_t first = ROUNDUP(start, PAGE_SIZE);
+		uintptr_t last = ROUNDDOWN(end, PAGE_SIZE);
+		if (first >= last)
+		{
+			prev = block;
+			block = block->next;
+			continue;
+		}
+
+		slob_t *next = block->next;
+		if (last < end)
+		{
+			slob_t *tail = (slob_t *)last;
+			tail->units = (end - last) / SLOB_UNIT;
+			tail->next = next;
+			next = tail;
+		}
+		if (start < first)
+		{
+			block->units = (first - start) / SLOB_UNIT;
+			prev = block;
+		}
+		prev->next = next;
+		free_pages(kva2page((void *)first), (last - first) / PAGE_SIZE);
+		block = next;
+	}
+	slobfree = &arena;
+	local_intr_restore(intr_flag);
+}
+
 size_t
 slob_allocated(void)
 {

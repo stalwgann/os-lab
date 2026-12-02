@@ -6,12 +6,12 @@
 #include <mmu.h>
 #include <pmm.h>
 #include <sbi.h>
+#include <dtb.h>
 #include <stdio.h>
 #include <string.h>
 #include <sync.h>
 #include <vmm.h>
 #include <riscv.h>
-#include <dtb.h>
 
 // virtual address of physical page array
 struct Page *pages;
@@ -104,7 +104,7 @@ static void page_init(void) {
     cprintf("physical memory map:\n");
     cprintf("  memory: 0x%016lx, [0x%016lx, 0x%016lx].\n",
             mem_size, mem_base, mem_end - 1);
-  /* 限制管理范围，只保留完整的页 */
+    /* 限制管理范围，只保留完整的页 */
     uintptr_t maxpa = mem_end;
     if (maxpa > (KERNTOP - PHYSICAL_MEMORY_OFFSET)) {
         maxpa = (KERNTOP - PHYSICAL_MEMORY_OFFSET);
@@ -127,7 +127,7 @@ static void page_init(void) {
         page_count > (maxpa - pages_pa) / sizeof(struct Page)) {
         panic("not enough memory for page descriptors");
     }
-  /*初始化描述符，并且全部设置为保留状态*/
+    /*初始化描述符，并且全部设置为保留状态*/
     for (size_t i = 0; i < page_count; i++) {
         struct Page *p = &pages[i];
         p->flags = 0;
@@ -145,11 +145,6 @@ static void page_init(void) {
         init_memmap(pa2page(free_begin),
                     (maxpa - free_begin) / PGSIZE);
     }
-}
-
-static void enable_paging(void)
-{
-    write_csr(satp, 0x8000000000000000 | (boot_pgdir_pa >> RISCV_PGSHIFT));
 }
 
 // boot_map_segment - setup&enable the paging mechanism
@@ -209,6 +204,7 @@ void pmm_init(void)
     // use pmm->check to verify the correctness of the alloc/free function in a
     // pmm
     check_alloc_page();
+
     // create boot_pgdir, an initial page directory(Page Directory Table, PDT)
     extern char boot_page_table_sv39[];
     boot_pgdir_va = (pte_t *)boot_page_table_sv39;
@@ -232,6 +228,7 @@ void pmm_init(void)
 //  la:     the linear address need to map
 //  create: a logical value to decide if alloc a page for PT
 // return vaule: the kernel virtual address of this pte
+//lab4 Sv39 2411127
 pte_t *get_pte(pde_t *pgdir, uintptr_t la, bool create)
 {
     pde_t *pdep1 = &pgdir[PDX1(la)];
@@ -285,7 +282,6 @@ struct Page *get_page(pde_t *pgdir, uintptr_t la, pte_t **ptep_store)
     return NULL;
 }
 
-//LAB4 function1 2411127
 static void release_mapping(struct Page *page)
 {
     if (page_ref_dec(page) == 0)
@@ -294,6 +290,130 @@ static void release_mapping(struct Page *page)
     }
 }
 
+// page_remove_pte - free an Page sturct which is related linear address la
+//                - and clean(invalidate) pte which is related linear address la
+// note: PT is changed, so the TLB need to be invalidate
+static inline void page_remove_pte(pde_t *pgdir, uintptr_t la, pte_t *ptep)
+{
+    if (*ptep & PTE_V)
+    {
+        struct Page *page = pte2page(*ptep);
+        *ptep = 0;
+        tlb_invalidate(pgdir, la);
+        release_mapping(page);
+    }
+}
+
+void unmap_range(pde_t *pgdir, uintptr_t start, uintptr_t end)
+{
+    assert(start % PGSIZE == 0 && end % PGSIZE == 0);
+    assert(USER_ACCESS(start, end));
+
+    do
+    {
+        pte_t *ptep = get_pte(pgdir, start, 0);
+        if (ptep == NULL)
+        {
+            start = ROUNDDOWN(start + PTSIZE, PTSIZE);
+            continue;
+        }
+        if (*ptep != 0)
+        {
+            page_remove_pte(pgdir, start, ptep);
+        }
+        start += PGSIZE;
+    } while (start != 0 && start < end);
+}
+
+static bool page_table_empty(const pte_t *table)
+{
+    for (size_t index = 0; index < NPTEENTRY; index++)
+    {
+        if (table[index] & PTE_V)
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+void exit_range(pde_t *pgdir, uintptr_t start, uintptr_t end)
+{
+    assert(start % PGSIZE == 0 && end % PGSIZE == 0);
+    assert(USER_ACCESS(start, end));
+
+    for (uintptr_t dir = ROUNDDOWN(start, PDSIZE); dir < end; dir += PDSIZE)
+    {
+        pde_t *pdep = &pgdir[PDX1(dir)];
+        if (!PTE_TABLE(*pdep))
+        {
+            continue;
+        }
+        pde_t *middle = KADDR(PDE_ADDR(*pdep));
+        uintptr_t first = start > dir ? ROUNDDOWN(start, PTSIZE) : dir;
+        uintptr_t last = end < dir + PDSIZE ? end : dir + PDSIZE;
+        for (uintptr_t va = first; va < last; va += PTSIZE)
+        {
+            pde_t *entry = &middle[PDX0(va)];
+            if (PTE_TABLE(*entry) && page_table_empty(KADDR(PDE_ADDR(*entry))))
+            {
+                struct Page *page = pde2page(*entry);
+                *entry = 0;
+                free_page(page);
+            }
+        }
+        if (page_table_empty(middle))
+        {
+            struct Page *page = pde2page(*pdep);
+            *pdep = 0;
+            free_page(page);
+        }
+    }
+}
+
+//lab5 function3 2411127
+int copy_range(pde_t *to, pde_t *from, uintptr_t start, uintptr_t end, bool share)
+{
+    assert(start % PGSIZE == 0 && end % PGSIZE == 0);
+    assert(USER_ACCESS(start, end));
+
+    while (start < end)
+    {
+        pte_t *ptep = get_pte(from, start, 0);
+        if (ptep == NULL)
+        {
+            start = ROUNDDOWN(start + PTSIZE, PTSIZE);
+            continue;
+        }
+        if (*ptep & PTE_V)
+        {
+            struct Page *src = pte2page(*ptep);
+            struct Page *dst = src;
+            if (!share)
+            {
+                dst = alloc_page();
+                if (dst == NULL)
+                {
+                    return -E_NO_MEM;
+                }
+                memcpy(page2kva(dst), page2kva(src), PGSIZE);
+            }
+            int ret = page_insert(to, dst, start, *ptep & PTE_USER);
+            if (ret != 0)
+            {
+                if (!share)
+                {
+                    free_page(dst);
+                }
+                return ret;
+            }
+        }
+        start += PGSIZE;
+    }
+    return 0;
+}
+
+//lab4 page mapping 2411127
 int page_insert(pde_t *pgdir, struct Page *page, uintptr_t la, uint32_t perm)
 {
     pte_t *ptep = get_pte(pgdir, la, 1);
@@ -313,7 +433,7 @@ int page_insert(pde_t *pgdir, struct Page *page, uintptr_t la, uint32_t perm)
     {
         perm |= PTE_R;
     }
-    // Lab4 does not handle faults for unset accessed or dirty bits.
+    // Set access/dirty bits up front for resident mappings.
     perm |= PTE_A | ((perm & PTE_W) ? PTE_D : 0);
     *ptep = pte_create(page2ppn(page), perm);
     tlb_invalidate(pgdir, la);
@@ -327,13 +447,10 @@ int page_insert(pde_t *pgdir, struct Page *page, uintptr_t la, uint32_t perm)
 
 void page_remove(pde_t *pgdir, uintptr_t la)
 {
-    pte_t *ptep;
-    struct Page *page = get_page(pgdir, la, &ptep);
-    if (page != NULL)
+    pte_t *ptep = get_pte(pgdir, la, 0);
+    if (ptep != NULL)
     {
-        *ptep = 0;
-        tlb_invalidate(pgdir, la);
-        release_mapping(page);
+        page_remove_pte(pgdir, la, ptep);
     }
 }
 
@@ -342,9 +459,32 @@ void page_remove(pde_t *pgdir, uintptr_t la)
 // edited are the ones currently in use by the processor.
 void tlb_invalidate(pde_t *pgdir, uintptr_t la)
 {
-    // flush_tlb();
-    // The flush_tlb flush the entire TLB, is there any better way?
     asm volatile("sfence.vma %0" : : "r"(la) : "memory");
+}
+
+// pgdir_alloc_page - call alloc_page & page_insert functions to
+//                  - allocate a page size memory & setup an addr map
+//                  - pa<->la with linear address la and the PDT pgdir
+struct Page *pgdir_alloc_page(pde_t *pgdir, uintptr_t la, uint32_t perm)
+{
+    struct Page *page = alloc_page();
+    if (page != NULL)
+    {
+        if (page_insert(pgdir, page, la, perm) != 0)
+        {
+            free_page(page);
+            return NULL;
+        }
+        // swap_map_swappable(check_mm_struct, la, page, 0);
+        page->pra_vaddr = la;
+        assert(page_ref(page) == 1);
+        // cprintf("get No. %d  page: pra_vaddr %x, pra_link.prev %x,
+        // pra_link_next %x in pgdir_alloc_page\n", (page-pages),
+        // page->pra_vaddr,page->pra_page_link.prev,
+        // page->pra_page_link.next);
+    }
+
+    return page;
 }
 
 static void check_alloc_page(void)
@@ -417,14 +557,16 @@ static void check_pgdir(void)
 
 static void check_boot_pgdir(void)
 {
-    size_t nr_free_store = nr_free_pages();
-    for (uintptr_t pa = PADDR(KERNBASE); pa < npage * PGSIZE; pa += PGSIZE)
+    size_t nr_free_store;
+    pte_t *ptep;
+    int i;
+
+    nr_free_store = nr_free_pages();
+
+    for (i = ROUNDDOWN(KERNBASE, PGSIZE); i < npage * PGSIZE; i += PGSIZE)
     {
-        uintptr_t va = (uintptr_t)KADDR(pa);
-        pde_t entry = boot_pgdir_va[PDX1(va)];
-        uintptr_t offset = va & ((1UL << PDX1SHIFT) - 1);
-        assert((entry & (PTE_V | PTE_R)) == (PTE_V | PTE_R));
-        assert(PDE_ADDR(entry) + offset == pa);
+        assert((ptep = get_pte(boot_pgdir_va, (uintptr_t)KADDR(i), 0)) != NULL);
+        assert(PTE_ADDR(*ptep) == i);
     }
 
     assert(boot_pgdir_va[0] == 0);
@@ -458,11 +600,12 @@ static void check_boot_pgdir(void)
 // perm2str - use string 'u,r,w,-' to present the permission
 static const char *perm2str(int perm)
 {
-    static char str[4];
+    static char str[5];
     str[0] = (perm & PTE_U) ? 'u' : '-';
-    str[1] = 'r';
+    str[1] = (perm & PTE_R) ? 'r' : '-';
     str[2] = (perm & PTE_W) ? 'w' : '-';
-    str[3] = '\0';
+    str[3] = (perm & PTE_X) ? 'x' : '-';
+    str[4] = '\0';
     return str;
 }
 
@@ -509,4 +652,42 @@ static int get_pgtable_items(size_t left, size_t right, size_t start,
         return perm;
     }
     return 0;
+}
+
+static void print_page_table(pte_t *table, uintptr_t base, unsigned int shift)
+{
+    size_t index = 0, first, last;
+    int perm;
+    while ((perm = get_pgtable_items(0, NPTEENTRY, index, table, &first, &last)) != 0)
+    {
+        if (shift > PTXSHIFT && PTE_TABLE(table[first]))
+        {
+            for (size_t entry = first; entry < last; entry++)
+            {
+                uintptr_t va = base + ((uintptr_t)entry << shift);
+                print_page_table(KADDR(PDE_ADDR(table[entry])), va, shift - 9);
+            }
+        }
+        else
+        {
+            uintptr_t start = base + ((uintptr_t)first << shift);
+            uintptr_t end = base + ((uintptr_t)last << shift) - 1;
+            // Sv39 sign-extends bit 38 in the upper half of the virtual space.
+            if (start & (1ULL << 38))
+            {
+                uintptr_t upper_bits = ~((1ULL << 39) - 1);
+                start |= upper_bits;
+                end |= upper_bits;
+            }
+            cprintf("[%016lx, %016lx] %s\n", start, end, perm2str(perm));
+        }
+        index = last;
+    }
+}
+
+void print_pgdir(void)
+{
+    uintptr_t pa = (read_csr(satp) & SATP64_PPN) << PGSHIFT;
+    cprintf("page directory at physical address %016lx\n", pa);
+    print_page_table(KADDR(pa), 0, PDX1SHIFT);
 }

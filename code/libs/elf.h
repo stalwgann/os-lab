@@ -5,6 +5,10 @@
 
 #define ELF_MAGIC   0x464C457FU         // "\x7FELF" in little endian
 
+#define ELFCLASS64 2
+#define ELFDATA2LSB 1
+#define EM_RISCV 243
+
 /* file header */
 struct elfhdr {
     uint32_t e_magic;     // must equal ELF_MAGIC
@@ -45,3 +49,4 @@ struct proghdr {
 #define ELF_PF_R                        4
 
 #endif /* !__LIBS_ELF_H__ */
+

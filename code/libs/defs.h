@@ -10,7 +10,7 @@
 #define __noreturn __attribute__((noreturn))
 
 /* Represents true-or-false values */
-typedef int bool;
+typedef long long bool;
 
 /* Explicitly-sized versions of integer types */
 typedef char int8_t;
@@ -72,3 +72,4 @@ typedef size_t ppn_t;
     ((type *)((char *)(ptr) - offsetof(type, member)))
 
 #endif /* !__LIBS_DEFS_H__ */
+

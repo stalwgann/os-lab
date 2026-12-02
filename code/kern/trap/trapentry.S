@@ -1,45 +1,52 @@
 #include <riscv.h>
 
-    .macro SAVE_ALL
     .align 2
-
-    csrw sscratch, sp
-
+    .macro SAVE_ALL
+    # If coming from userspace, preserve the user stack pointer and load
+    # the kernel stack pointer. If we came from the kernel, sscratch
+    # will contain 0, and we should continue on the current stack.
+    csrrw sp, sscratch, sp
+    bnez sp, 1f
+    csrr sp, sscratch
+1:
     addi sp, sp, -36 * REGBYTES
-    # save gprs
-    STORE  x1,1*REGBYTES(sp)
-    STORE  x3,3*REGBYTES(sp)
-    STORE  x4,4*REGBYTES(sp)
-    STORE  x5,5*REGBYTES(sp)
-    STORE  x6,6*REGBYTES(sp)
-    STORE  x7,7*REGBYTES(sp)
-    STORE  x8,8*REGBYTES(sp)
-    STORE  x9,9*REGBYTES(sp)
-    STORE  x10,10*REGBYTES(sp)
-    STORE  x11,11*REGBYTES(sp)
-    STORE  x12,12*REGBYTES(sp)
-    STORE  x13,13*REGBYTES(sp)
-    STORE  x14,14*REGBYTES(sp)
-    STORE  x15,15*REGBYTES(sp)
-    STORE  x16,16*REGBYTES(sp)
-    STORE  x17,17*REGBYTES(sp)
-    STORE  x18,18*REGBYTES(sp)
-    STORE  x19,19*REGBYTES(sp)
-    STORE  x20,20*REGBYTES(sp)
-    STORE  x21,21*REGBYTES(sp)
-    STORE  x22,22*REGBYTES(sp)
-    STORE  x23,23*REGBYTES(sp)
-    STORE  x24,24*REGBYTES(sp)
-    STORE  x25,25*REGBYTES(sp)
-    STORE  x26,26*REGBYTES(sp)
-    STORE  x27,27*REGBYTES(sp)
-    STORE  x28,28*REGBYTES(sp)
-    STORE  x29,29*REGBYTES(sp)
-    STORE  x30,30*REGBYTES(sp)
-    STORE  x31,31*REGBYTES(sp)
+    # save x registers
+    STORE x0, 0*REGBYTES(sp)
+    STORE x1, 1*REGBYTES(sp)
+    STORE x3, 3*REGBYTES(sp)
+    STORE x4, 4*REGBYTES(sp)
+    STORE x5, 5*REGBYTES(sp)
+    STORE x6, 6*REGBYTES(sp)
+    STORE x7, 7*REGBYTES(sp)
+    STORE x8, 8*REGBYTES(sp)
+    STORE x9, 9*REGBYTES(sp)
+    STORE x10, 10*REGBYTES(sp)
+    STORE x11, 11*REGBYTES(sp)
+    STORE x12, 12*REGBYTES(sp)
+    STORE x13, 13*REGBYTES(sp)
+    STORE x14, 14*REGBYTES(sp)
+    STORE x15, 15*REGBYTES(sp)
+    STORE x16, 16*REGBYTES(sp)
+    STORE x17, 17*REGBYTES(sp)
+    STORE x18, 18*REGBYTES(sp)
+    STORE x19, 19*REGBYTES(sp)
+    STORE x20, 20*REGBYTES(sp)
+    STORE x21, 21*REGBYTES(sp)
+    STORE x22, 22*REGBYTES(sp)
+    STORE x23, 23*REGBYTES(sp)
+    STORE x24, 24*REGBYTES(sp)
+    STORE x25, 25*REGBYTES(sp)
+    STORE x26, 26*REGBYTES(sp)
+    STORE x27, 27*REGBYTES(sp)
+    STORE x28, 28*REGBYTES(sp)
+    STORE x29, 29*REGBYTES(sp)
+    STORE x30, 30*REGBYTES(sp)
+    STORE x31, 31*REGBYTES(sp)
 
-    # get sr, epc, badvaddr, cause
-    csrr s0, sscratch
+    # get sr, epc, tval, cause
+    # Set sscratch register to 0, so that if a recursive exception
+    # occurs, the exception vector knows it came from the kernel
+    csrrw s0, sscratch, x0
     csrr s1, sstatus
     csrr s2, sepc
     csrr s3, 0x143
@@ -53,9 +60,19 @@
     .endm
 
     .macro RESTORE_ALL
+
     #lab3 function1 2411127
     # Restore the CSRs used by sret.
     LOAD t0, 32*REGBYTES(sp)
+    # User traps need the kernel stack top in sscratch. Kernel traps use zero.
+    andi t1, t0, SSTATUS_SPP
+    bnez t1, 1f
+    addi t1, sp, 36 * REGBYTES
+    csrw sscratch, t1
+    j 2f
+1:
+    csrw sscratch, zero
+2:
     csrw sstatus, t0
     LOAD t0, 33*REGBYTES(sp)
     csrw sepc, t0
@@ -103,13 +120,14 @@ __alltraps:
     #lab3 function1 2411127
     mv a0, sp
     call trap
+    # sp should be the same as before "jal trap"
 
     .globl __trapret
 __trapret:
     RESTORE_ALL
-    # go back from supervisor call
+    # return from supervisor call
     sret
-
+ 
     .globl forkrets
 forkrets:
     # set stack to this new process's trapframe
